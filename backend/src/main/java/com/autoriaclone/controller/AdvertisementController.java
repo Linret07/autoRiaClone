@@ -15,6 +15,9 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
+import jakarta.servlet.http.Cookie;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 
 import java.io.IOException;
 import java.math.BigDecimal;
@@ -44,8 +47,26 @@ public class AdvertisementController {
     }
 
     @GetMapping("/ads/{id}")
-    public Advertisement getAdById(@PathVariable Long id) {
-        return adService.getByIdAndRecordView(id);
+    public Advertisement getAdById(@PathVariable Long id,
+                                   HttpServletRequest request,
+                                   HttpServletResponse response) {
+        String viewerKey = null;
+        if (request.getCookies() != null) {
+            for (Cookie cookie : request.getCookies()) {
+                if ("autoria_viewer".equals(cookie.getName())) {
+                    viewerKey = cookie.getValue();
+                    break;
+                }
+            }
+        }
+        if (viewerKey == null || viewerKey.isBlank()) {
+            viewerKey = java.util.UUID.randomUUID().toString();
+            Cookie cookie = new Cookie("autoria_viewer", viewerKey);
+            cookie.setPath("/");
+            cookie.setMaxAge(60 * 60 * 24 * 365);
+            response.addCookie(cookie);
+        }
+        return adService.getByIdAndRecordView(id, viewerKey);
     }
 
     @PostMapping(value = "/ads", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)

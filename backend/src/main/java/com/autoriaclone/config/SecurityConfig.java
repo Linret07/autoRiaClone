@@ -36,6 +36,7 @@ public class SecurityConfig {
                                 "/style.css",
                                 "/app.js",
                                 "/favicon.ico",
+                                "/favicon.svg",
                                 "/api/auth/**",
                                 "/api/system/features",
                                 "/actuator/health",

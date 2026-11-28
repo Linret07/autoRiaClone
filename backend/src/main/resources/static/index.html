@@ -3,6 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg">
     <title>AUTO.RIA Clone — продаж та купівля авто в Україні</title>
     <link rel="stylesheet" href="style.css">
 </head>
@@ -11,19 +12,19 @@
 <header class="ria-navbar">
     <div class="ria-container nav-inner">
         <div class="nav-left">
-            <a href="#" class="brand-logo" onclick="resetFilters();return false;">
+            <a href="#/" class="brand-logo" onclick="goHome();return false;">
                 <span class="logo-auto">auto</span><span class="logo-ria">RIA</span><span class="logo-clone">CLONE</span>
             </a>
             <nav class="nav-links">
-                <a href="#catalog" onclick="setCondition('ALL')">Вживані авто</a>
-                <a href="#catalog" onclick="setCondition('NEW')">Нові авто</a>
-                <a href="#catalog" onclick="filterVerified()">Перевірені авто</a>
+                <a href="#/" onclick="goHome();setCondition('USED');return false;">Вживані авто</a>
+                <a href="#/" onclick="goHome();setCondition('NEW');return false;">Нові авто</a>
                 <span class="nav-rates" id="headerRates">Курс ПБ: завантаження...</span>
             </nav>
         </div>
 
         <div class="nav-right">
             <span id="userBadge" class="user-badge" style="display:none"></span>
+            <button id="upgradeBtn" class="btn-premium" onclick="buyPremium()" style="display:none">⭐ Купити PREMIUM</button>
             <button id="authOpenBtn" class="btn-outline" onclick="openAuthModal('login')">👤 Увійти</button>
             <button id="logoutBtn" class="btn-outline" onclick="logout()" style="display:none">Вийти</button>
             <button class="btn-sell" onclick="handleSellClick()">+ Продати авто</button>
@@ -31,83 +32,108 @@
     </div>
 </header>
 
-<!-- Блок пошуку "Знаємо, бо перевірили" -->
-<section class="search-hero">
-    <div class="ria-container">
-        <div class="search-card">
-            <h1>Знаємо, бо перевірили</h1>
+<div class="page-wrapper">
+    <!-- Головний екран: Пошук + Стрічка оголошень -->
+    <div id="catalogPage">
+        <section class="search-hero">
+            <div class="ria-container">
+                <div class="search-card">
+                    <h1>Знаємо, бо перевірили</h1>
 
-            <div class="condition-tabs">
-                <button type="button" class="cond-tab active" data-cond="ALL" onclick="setCondition('ALL', this)">Всі</button>
-                <button type="button" class="cond-tab" data-cond="USED" onclick="setCondition('USED', this)">Вживані</button>
-                <button type="button" class="cond-tab" data-cond="NEW" onclick="setCondition('NEW', this)">Нові</button>
+                    <div class="condition-tabs">
+                        <button type="button" class="cond-tab active" data-cond="ALL" onclick="setCondition('ALL', this)">Всі</button>
+                        <button type="button" class="cond-tab" data-cond="USED" onclick="setCondition('USED', this)">Вживані</button>
+                        <button type="button" class="cond-tab" data-cond="NEW" onclick="setCondition('NEW', this)">Нові</button>
+                    </div>
+
+                    <div class="search-grid">
+                        <select id="filterBrand" onchange="updateFilterModels()">
+                            <option value="">Марка (всі)</option>
+                        </select>
+
+                        <select id="filterModel">
+                            <option value="">Модель (всі)</option>
+                        </select>
+
+                        <input id="filterYearFrom" type="number" placeholder="Рік випуску від (напр. 2015)">
+
+                        <input id="filterMaxPrice" type="number" placeholder="Вартість до ($)">
+
+                        <select id="filterRegion">
+                            <option value="">Регіон (вся Україна)</option>
+                            <option value="KYIV">Київ</option>
+                            <option value="LVIV">Львів</option>
+                            <option value="ODESA">Одеса</option>
+                            <option value="KHARKIV">Харків</option>
+                            <option value="DNIPRO">Дніпро</option>
+                        </select>
+
+                        <select id="filterSort" onchange="applyFilters()">
+                            <option value="NEWEST">Сортування: за замовчуванням</option>
+                            <option value="PRICE_ASC">Від дешевших до дорожчих</option>
+                            <option value="PRICE_DESC">Від дорожчих до дешевших</option>
+                            <option value="YEAR_DESC">Новіші за роком</option>
+                        </select>
+                    </div>
+
+                    <div class="search-actions">
+                        <button type="button" class="btn-search-red" onclick="applyFilters()">🔍 Шукати</button>
+                        <button type="button" class="btn-reset" onclick="resetFilters()">Скинути фільтри</button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <main id="catalog" class="ria-container catalog-section">
+            <div class="feed-header">
+                <div class="feed-title-wrap">
+                    <h2>AUTO.RIA Clone рекомендує</h2>
+                </div>
             </div>
 
-            <div class="search-grid">
-                <select id="filterBrand" onchange="updateFilterModels()">
-                    <option value="">Марка (всі)</option>
-                </select>
-
-                <select id="filterModel">
-                    <option value="">Модель (всі)</option>
-                </select>
-
-                <input id="filterYearFrom" type="number" placeholder="Рік випуску від (напр. 2015)">
-
-                <input id="filterMaxPrice" type="number" placeholder="Вартість до ($)">
-
-                <select id="filterRegion">
-                    <option value="">Регіон (вся Україна)</option>
-                    <option value="KYIV">Київ</option>
-                    <option value="LVIV">Львів</option>
-                    <option value="ODESA">Одеса</option>
-                    <option value="KHARKIV">Харків</option>
-                    <option value="DNIPRO">Дніпро</option>
-                </select>
-
-                <select id="filterSort" onchange="applyFilters()">
-                    <option value="NEWEST">Сортування: за замовчуванням</option>
-                    <option value="PRICE_ASC">Від дешевших до дорожчих</option>
-                    <option value="PRICE_DESC">Від дорожчих до дешевших</option>
-                    <option value="YEAR_DESC">Новіші за роком</option>
-                </select>
-            </div>
-
-            <div class="search-actions">
-                <button type="button" class="btn-search-red" onclick="applyFilters()">🔍 Шукати</button>
-                <button type="button" class="btn-reset" onclick="resetFilters()">Скинути фільтри</button>
-            </div>
-        </div>
-
-        <!-- Швидкопошук -->
-        <div class="quick-search">
-            <h3>Швидкопошук</h3>
-            <div class="quick-pills">
-                <button type="button" class="q-pill" onclick="applyQuickFilter('ALL')">
-                    Усі пропозиції <span class="q-badge" id="totalCountBadge">0</span>
-                </button>
-                <button type="button" class="q-pill" onclick="applyQuickFilter('VERIFIED')">
-                    Перевірені <span class="q-badge" id="verifiedCountBadge">0</span>
-                </button>
-                <button type="button" class="q-pill" onclick="applyQuickFilter('UNDER_5000')">до 5 000 $</button>
-                <button type="button" class="q-pill" onclick="applyQuickFilter('LVIV')">Авто у Львові</button>
-                <button type="button" class="q-pill" onclick="applyQuickFilter('KYIV')">Авто у Києві</button>
-                <button type="button" class="q-pill" onclick="applyQuickFilter('BMW')">BMW</button>
-            </div>
-        </div>
-    </div>
-</section>
-
-<!-- Стрічка оголошень -->
-<main id="catalog" class="ria-container catalog-section">
-    <div class="feed-header">
-        <div class="feed-title-wrap">
-            <h2>AUTO.RIA Clone рекомендує</h2>
-        </div>
+            <div id="ads"></div>
+        </main>
     </div>
 
-    <div id="ads"></div>
-</main>
+    <!-- Сторінка повної інформації про автомобіль -->
+    <section id="adDetailPage" class="ria-container detail-section" style="display:none">
+        <button type="button" class="btn-back-list" onclick="goHome()">← Назад до списку оголошень</button>
+        <div id="adDetailContainer"></div>
+    </section>
+</div>
+
+<!-- Футер -->
+<footer class="ria-footer">
+    <div class="ria-container footer-grid">
+        <div class="footer-col">
+            <a href="#/" class="brand-logo" onclick="goHome();return false;">
+                <span class="logo-auto">auto</span><span class="logo-ria">RIA</span><span class="logo-clone">CLONE</span>
+            </a>
+            <p class="footer-text">
+                Платформа продажу та купівлі автомобілів в Україні з актуальним курсом валют ПриватБанку та автоматичною перевіркою оголошень.
+            </p>
+        </div>
+
+        <div class="footer-col">
+            <h4>Розділи</h4>
+            <ul class="footer-list">
+                <li><a href="#/" onclick="goHome();setCondition('ALL');return false;">Усі автомобілі</a></li>
+                <li><a href="#/" onclick="goHome();setCondition('USED');return false;">Вживані авто</a></li>
+                <li><a href="#/" onclick="goHome();setCondition('NEW');return false;">Нові авто</a></li>
+                <li><a href="#" onclick="handleSellClick();return false;">Продати авто</a></li>
+            </ul>
+        </div>
+
+        <div class="footer-col">
+            <h4>Інформація</h4>
+            <ul class="footer-list">
+                <li>Конвертація цін: USD / EUR / UAH</li>
+                <li>Підтримка покупців та автосалонів</li>
+                <li class="footer-copy">© 2026 AUTO.RIA Clone. Усі права захищено.</li>
+            </ul>
+        </div>
+    </div>
+</footer>
 
 <!-- Модальне вікно: Вхід / Реєстрація -->
 <div id="authModal" class="modal-backdrop" style="display:none" onclick="closeModalOnBackdrop(event, 'authModal')">
@@ -143,6 +169,45 @@
     </div>
 </div>
 
+<!-- Модальне вікно: Оплата PREMIUM -->
+<div id="premiumModal" class="modal-backdrop" style="display:none" onclick="closeModalOnBackdrop(event, 'premiumModal')">
+    <div class="modal-box premium-modal-box">
+        <button class="modal-close" onclick="closeModal('premiumModal')">✕</button>
+        <span class="premium-kicker">PREMIUM</span>
+        <h2>Розширена статистика</h2>
+        <p class="premium-description">Переглядайте кількість переглядів оголошення та середню ціну такого авто на ринку.</p>
+        <div class="premium-price">299 грн <span>на місяць</span></div>
+        <input id="premiumCardNumber" type="text" inputmode="numeric" maxlength="19" placeholder="Номер картки" autocomplete="cc-number">
+        <div class="two-cols">
+            <input id="premiumExpiry" type="text" maxlength="5" placeholder="MM/YY" autocomplete="cc-exp">
+            <input id="premiumCvv" type="password" inputmode="numeric" maxlength="3" placeholder="CVV" autocomplete="cc-csc">
+        </div>
+        <button class="btn-search-red" onclick="confirmPremiumPurchase()">Оплатити 299 грн</button>
+        <p class="payment-note">Демо-оплата: дані картки не зберігаються.</p>
+        <p id="premiumPaymentMessage" class="form-msg"></p>
+    </div>
+</div>
+
+<!-- Модальне вікно: Редагування оголошення -->
+<div id="editAdModal" class="modal-backdrop" style="display:none" onclick="closeModalOnBackdrop(event, 'editAdModal')">
+    <div class="modal-box">
+        <button class="modal-close" onclick="closeModal('editAdModal')">✕</button>
+        <h2>Редагувати оголошення</h2>
+        <div class="two-cols">
+            <input id="editPrice" type="number" min="1" step="0.01" placeholder="Ціна">
+            <select id="editCurrency">
+                <option value="USD">USD ($)</option>
+                <option value="EUR">EUR (€)</option>
+                <option value="UAH">UAH (грн)</option>
+            </select>
+        </div>
+        <textarea id="editDescription" rows="6" placeholder="Опис автомобіля"></textarea>
+        <input id="editImage" type="file" accept="image/jpeg,image/png,image/webp">
+        <button class="btn-search-red" onclick="saveAdChanges()">Зберегти зміни</button>
+        <p id="editResult" class="form-msg"></p>
+    </div>
+</div>
+
 <!-- Модальне вікно: Додати оголошення -->
 <div id="sellModal" class="modal-backdrop" style="display:none" onclick="closeModalOnBackdrop(event, 'sellModal')">
     <div class="modal-box">
@@ -174,6 +239,6 @@
     </div>
 </div>
 
-<script src="app.js"></script>
+<script src="app.js?v=20261128"></script>
 </body>
 </html>

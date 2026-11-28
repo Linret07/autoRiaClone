@@ -19,4 +19,7 @@ public class AdvertisementView {
     @Column(nullable = false)
     @Builder.Default
     private LocalDateTime viewedAt = LocalDateTime.now();
+
+    @Column(length = 80)
+    private String viewerKey;
 }

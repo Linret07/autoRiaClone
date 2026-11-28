@@ -4,6 +4,8 @@ import com.autoriaclone.entity.enums.AccountType;
 import jakarta.persistence.*;
 import lombok.*;
 
+import java.time.LocalDateTime;
+
 @Entity
 @Table(name = "users")
 @Getter @Setter @NoArgsConstructor @AllArgsConstructor @Builder
@@ -30,10 +32,27 @@ public class User {
     @Builder.Default
     private AccountType accountType = AccountType.BASIC;
 
+    private LocalDateTime premiumExpiresAt;
+
     @Builder.Default
     private boolean banned = false;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "dealership_id")
     private Dealership dealership;
+
+    @Transient
+    public boolean hasActivePremium() {
+        return accountType == AccountType.PREMIUM
+                && (premiumExpiresAt == null || premiumExpiresAt.isAfter(LocalDateTime.now()));
+    }
+
+    public boolean expirePremiumIfNeeded() {
+        if (accountType == AccountType.PREMIUM && premiumExpiresAt != null
+                && !premiumExpiresAt.isAfter(LocalDateTime.now())) {
+            accountType = AccountType.BASIC;
+            return true;
+        }
+        return false;
+    }
 }

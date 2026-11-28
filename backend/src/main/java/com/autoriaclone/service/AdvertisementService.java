@@ -27,6 +27,7 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class AdvertisementService {
     private final AdvertisementRepository adRepository;
+    private final UserRepository userRepository;
     private final AdvertisementViewRepository viewRepository;
     private final CarBrandRepository brandRepository;
     private final CarModelRepository modelRepository;
@@ -41,16 +42,22 @@ public class AdvertisementService {
     }
 
     @Transactional
-    public Advertisement getByIdAndRecordView(Long id) {
+    public Advertisement getByIdAndRecordView(Long id, String viewerKey) {
         Advertisement ad = requireAd(id);
-        viewRepository.save(AdvertisementView.builder().advertisement(ad).build());
+        if (viewerKey == null || viewerKey.isBlank()
+                || !viewRepository.existsByAdvertisementIdAndViewerKey(id, viewerKey)) {
+            viewRepository.save(AdvertisementView.builder()
+                    .advertisement(ad)
+                    .viewerKey(viewerKey)
+                    .build());
+        }
         return ad;
     }
 
     @Transactional
     public Advertisement create(User seller, Long brandId, Long modelId, Integer year, Region region,
                                 BigDecimal price, Currency currency, String description, MultipartFile image) throws IOException {
-        if (seller.getAccountType() == AccountType.BASIC) {
+        if (!seller.hasActivePremium()) {
             long existing = adRepository.countBySellerIdAndStatusIn(
                     seller.getId(), List.of(AdStatus.ACTIVE, AdStatus.NEEDS_EDIT));
             if (existing >= 1) {
@@ -94,10 +101,12 @@ public class AdvertisementService {
         if (!ad.getSeller().getId().equals(seller.getId()) && seller.getRole().getName() != RoleName.ADMIN) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Ви можете редагувати лише власні оголошення");
         }
-        int maxAttempts = features.getProfanityFilter().getMaxEditAttempts();
-        if (ad.getEditAttempts() >= maxAttempts) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
-                    "Вичерпано ліміт редагувань (" + maxAttempts + " спроби). Оголошення передано менеджеру.");
+        if (!seller.hasActivePremium()) {
+            int maxAttempts = features.getProfanityFilter().getMaxEditAttempts();
+            if (ad.getEditAttempts() >= maxAttempts) {
+                throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                        "Вичерпано ліміт редагувань (" + maxAttempts + " спроби). Оголошення передано менеджеру.");
+            }
         }
 
         ad.setDescription(description);
@@ -130,7 +139,7 @@ public class AdvertisementService {
         }
         int maxAttempts = features.getProfanityFilter().getMaxEditAttempts();
         if (profanityFilter.containsProfanity(ad.getDescription())) {
-            if (ad.getEditAttempts() >= maxAttempts) {
+            if (!ad.getSeller().hasActivePremium() && ad.getEditAttempts() >= maxAttempts) {
                 ad.setStatus(AdStatus.INACTIVE_REVIEW);
                 emailService.notifyManagerAboutFailedAd(ad);
             } else {
@@ -146,7 +155,10 @@ public class AdvertisementService {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
                     "Модуль аналітики тимчасово вимкнено");
         }
-        if (features.getAnalytics().isPremiumOnly() && user.getAccountType() != AccountType.PREMIUM) {
+        if (user.expirePremiumIfNeeded()) {
+            userRepository.save(user);
+        }
+        if (features.getAnalytics().isPremiumOnly() && !user.hasActivePremium()) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN,
                     "Статистика доступна лише для користувачів з акаунтом PREMIUM");
         }
