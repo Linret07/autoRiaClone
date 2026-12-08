@@ -1,5 +1,6 @@
 const API = '/api';
 const SESSION_STORAGE_KEY = 'autoriaSession';
+const FAVORITES_STORAGE_KEY = 'autoriaFavorites';
 let token = '';
 let currentUser = null;
 let currentAdDetails = null;
@@ -15,21 +16,41 @@ const REGION_NAMES = {
     DNIPRO: 'Дніпро'
 };
 
-/* Навігація між списком авто та сторінкою конкретного оголошення */
+/* Навігація між каталогом, сторінкою авто та кабінетом профілю */
+function hideAllPages() {
+    const catalog = document.getElementById('catalogPage');
+    const detail = document.getElementById('adDetailPage');
+    const profilePage = document.getElementById('profilePage');
+    if (catalog) catalog.style.display = 'none';
+    if (detail) detail.style.display = 'none';
+    if (profilePage) profilePage.style.display = 'none';
+}
+
 function handleRoute() {
-    const match = window.location.hash.match(/^#\/ads\/(\d+)$/);
-    if (match) {
-        openAdDetails(match[1]);
+    const adMatch = window.location.hash.match(/^#\/ads\/(\d+)$/);
+    const profileMatch = window.location.hash.match(/^#\/profile\/(account|selling|buying|stats)$/);
+
+    if (adMatch) {
+        openAdDetails(adMatch[1]);
+    } else if (profileMatch) {
+        if (!token || !currentUser) {
+            goHome();
+            openAuthModal('login');
+            return;
+        }
+        renderProfileSection(profileMatch[1]);
     } else {
-        document.getElementById('adDetailPage').style.display = 'none';
-        document.getElementById('catalogPage').style.display = 'block';
+        hideAllPages();
+        const catalog = document.getElementById('catalogPage');
+        if (catalog) catalog.style.display = 'block';
     }
 }
 
 function goHome() {
     window.location.hash = '#/';
-    document.getElementById('adDetailPage').style.display = 'none';
-    document.getElementById('catalogPage').style.display = 'block';
+    hideAllPages();
+    const catalog = document.getElementById('catalogPage');
+    if (catalog) catalog.style.display = 'block';
     window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
@@ -37,7 +58,31 @@ function openAdPage(adId) {
     window.location.hash = `#/ads/${adId}`;
 }
 
+function navigateToProfile(section) {
+    closeProfileMenu();
+    window.location.hash = `#/profile/${section}`;
+}
+
 window.addEventListener('hashchange', handleRoute);
+
+/* Керування каскадним меню профілю */
+function toggleProfileMenu(event) {
+    event.stopPropagation();
+    const wrap = document.getElementById('profileMenuWrap');
+    if (wrap) wrap.classList.toggle('open');
+}
+
+function closeProfileMenu() {
+    const wrap = document.getElementById('profileMenuWrap');
+    if (wrap) wrap.classList.remove('open');
+}
+
+document.addEventListener('click', (event) => {
+    const wrap = document.getElementById('profileMenuWrap');
+    if (wrap && !wrap.contains(event.target)) {
+        closeProfileMenu();
+    }
+});
 
 /* Модальні вікна */
 function openAuthModal(mode = 'login') {
@@ -46,7 +91,8 @@ function openAuthModal(mode = 'login') {
 }
 
 function closeModal(id) {
-    document.getElementById(id).style.display = 'none';
+    const el = document.getElementById(id);
+    if (el) el.style.display = 'none';
 }
 
 function closeModalOnBackdrop(e, id) {
@@ -84,9 +130,10 @@ function applySession(d) {
     closeModal('authModal');
 
     const accountType = d.accountType || 'BASIC';
-    const badge = document.getElementById('userBadge');
-    badge.textContent = `${d.email || d.username || ''} (${d.role}, ${accountType})`;
-    badge.style.display = 'inline-block';
+    const trigger = document.getElementById('profileMenuTrigger');
+    if (trigger) {
+        trigger.title = `${d.email || d.username || ''} (${d.role}, ${accountType})`;
+    }
 
     const upgradeBtn = document.getElementById('upgradeBtn');
     if (upgradeBtn) {
@@ -94,8 +141,12 @@ function applySession(d) {
         upgradeBtn.style.display = (isSeller && accountType === 'BASIC') ? 'inline-block' : 'none';
     }
 
-    document.getElementById('authOpenBtn').style.display = 'none';
-    document.getElementById('logoutBtn').style.display = 'inline-block';
+    const authBtn = document.getElementById('authOpenBtn');
+    if (authBtn) authBtn.style.display = 'none';
+
+    const profileWrap = document.getElementById('profileMenuWrap');
+    if (profileWrap) profileWrap.style.display = 'inline-block';
+
     loadAds();
 }
 
@@ -178,11 +229,205 @@ function logout() {
     token = '';
     currentUser = null;
     localStorage.removeItem(SESSION_STORAGE_KEY);
-    document.getElementById('userBadge').style.display = 'none';
+    closeProfileMenu();
+
+    const profileWrap = document.getElementById('profileMenuWrap');
+    if (profileWrap) profileWrap.style.display = 'none';
+
     const upgradeBtn = document.getElementById('upgradeBtn');
     if (upgradeBtn) upgradeBtn.style.display = 'none';
-    document.getElementById('authOpenBtn').style.display = 'inline-block';
-    document.getElementById('logoutBtn').style.display = 'none';
+
+    const authBtn = document.getElementById('authOpenBtn');
+    if (authBtn) authBtn.style.display = 'inline-block';
+
+    goHome();
+    renderAds(allAdsCache);
+}
+
+/* Вміст розділів особистого кабінету та статистики */
+function getFavoriteIds() {
+    if (!currentUser || !currentUser.email) return [];
+    try {
+        const allFavs = JSON.parse(localStorage.getItem(FAVORITES_STORAGE_KEY) || '{}');
+        return Array.isArray(allFavs[currentUser.email]) ? allFavs[currentUser.email] : [];
+    } catch (e) {
+        return [];
+    }
+}
+
+async function renderProfileSection(section) {
+    hideAllPages();
+    const profilePage = document.getElementById('profilePage');
+    profilePage.style.display = 'block';
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+
+    ['account', 'selling', 'buying', 'stats'].forEach(tab => {
+        const btn = document.getElementById('profileTab-' + tab);
+        if (btn) btn.classList.toggle('active', tab === section);
+    });
+
+    const content = document.getElementById('profileSectionContent');
+    const accountType = currentUser.accountType || 'BASIC';
+    const myAds = allAdsCache.filter(a => a.seller?.email === currentUser.email);
+    const favIds = getFavoriteIds();
+
+    if (section === 'account') {
+        content.innerHTML = `
+            <h2>Інформація про аккаунт</h2>
+            <div class="profile-info-grid">
+                <div class="profile-info-item">
+                    <span>Email</span>
+                    <strong>${currentUser.email || '—'}</strong>
+                </div>
+                <div class="profile-info-item">
+                    <span>Ім'я</span>
+                    <strong>${currentUser.fullName || currentUser.username || 'Не вказано'}</strong>
+                </div>
+                <div class="profile-info-item">
+                    <span>Роль на платформі</span>
+                    <strong>${currentUser.role || 'USER'}</strong>
+                </div>
+                <div class="profile-info-item">
+                    <span>Тарифний план</span>
+                    <strong>${accountType}</strong>
+                </div>
+            </div>
+            ${accountType === 'BASIC' && String(currentUser.role).includes('SELLER') ? `
+                <div style="margin-top: 18px;">
+                    <button type="button" class="btn-premium" onclick="buyPremium()">⭐ Перейти на PREMIUM</button>
+                </div>
+            ` : ''}
+        `;
+    } else if (section === 'selling') {
+        content.innerHTML = `
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+                <h2 style="margin:0;">Продаю (${myAds.length})</h2>
+                <button type="button" class="btn-sell" onclick="handleSellClick()">+ Додати авто</button>
+            </div>
+            ${myAds.length ? `
+                <div class="profile-ads-grid">
+                    ${myAds.map(a => renderMiniAdCard(a)).join('')}
+                </div>
+            ` : '<p style="margin-top:14px; color:#64748b;">У вас поки немає активних оголошень про продаж.</p>'}
+        `;
+    } else if (section === 'buying') {
+        const savedAds = allAdsCache.filter(a => favIds.includes(a.id));
+        content.innerHTML = `
+            <h2>Купую — Обрані автомобілі (${savedAds.length})</h2>
+            ${savedAds.length ? `
+                <div class="profile-ads-grid">
+                    ${savedAds.map(a => renderMiniAdCard(a)).join('')}
+                </div>
+            ` : '<p style="margin-top:14px; color:#64748b;">Список порожній. Натисніть ♡ на картці будь-якого авто в каталозі, щоб зберегти його сюди.</p>'}
+        `;
+    } else if (section === 'stats') {
+        const totalSumUsd = myAds.reduce((acc, a) => acc + Number(a.priceUsd ?? a.price ?? 0), 0);
+        const isPremium = accountType === 'PREMIUM';
+
+        content.innerHTML = `
+            <h2>📊 Статистика акаунту</h2>
+            <div class="profile-info-grid">
+                <div class="profile-info-item">
+                    <span>Оголошень у продажі</span>
+                    <strong>${myAds.length}</strong>
+                </div>
+                <div class="profile-info-item">
+                    <span>Авто в обраному (Купую)</span>
+                    <strong>${favIds.length}</strong>
+                </div>
+                <div class="profile-info-item">
+                    <span>Загальна вартість ваших авто</span>
+                    <strong style="color:#3c9806;">${totalSumUsd.toLocaleString('uk-UA')} $</strong>
+                </div>
+                <div class="profile-info-item">
+                    <span>Статус аналітики</span>
+                    <strong>${isPremium ? '⭐ PREMIUM активний' : '🔒 Базовий (BASIC)'}</strong>
+                </div>
+            </div>
+            <div id="profileDetailedStats" style="margin-top: 20px;"></div>
+        `;
+
+        const detailedContainer = document.getElementById('profileDetailedStats');
+        if (!myAds.length) {
+            detailedContainer.innerHTML = '<p style="color:#64748b;">Додайте хоча б одне оголошення, щоб бачити статистику переглядів.</p>';
+            return;
+        }
+
+        if (!isPremium) {
+            detailedContainer.innerHTML = `
+                <div class="ad-stats" style="margin-top: 0;">
+                    <div class="stats-upgrade">
+                        <strong>Детальна статистика переглядів кожного оголошення</strong>
+                        <span>Кількість переглядів за сьогодні, тиждень, місяць та середня ринкова ціна доступні з тарифом PREMIUM.</span>
+                        <button type="button" class="btn-premium" onclick="buyPremium()">⭐ Підключити Premium — 299 грн</button>
+                    </div>
+                </div>
+            `;
+            return;
+        }
+
+        detailedContainer.innerHTML = '<p style="color:#64748b;">Завантаження статистики по кожному оголошенню...</p>';
+        const statsRows = await Promise.all(myAds.map(async ad => {
+            const brand = typeof ad.brand === 'object' ? ad.brand?.name : (ad.brandName || ad.brand || '');
+            const model = typeof ad.model === 'object' ? ad.model?.name : (ad.modelName || ad.model || '');
+            try {
+                const r = await fetch(`${API}/ads/${ad.id}/stats`, {
+                    headers: { Authorization: 'Bearer ' + token }
+                });
+                const st = r.ok ? await r.json() : null;
+                return { ad, title: `${brand} ${model} ${ad.year || ''}`, st };
+            } catch (e) {
+                return { ad, title: `${brand} ${model} ${ad.year || ''}`, st: null };
+            }
+        }));
+
+        const totalViewsAll = statsRows.reduce((sum, item) => sum + Number(item.st?.totalViews || 0), 0);
+        detailedContainer.innerHTML = `
+            <h3 style="margin: 0 0 12px; font-size: 17px;">Перегляди по оголошеннях (усього: ${totalViewsAll.toLocaleString('uk-UA')})</h3>
+            <div class="profile-stats-list">
+                ${statsRows.map(({ ad, title, st }) => `
+                    <div class="profile-stat-row">
+                        <span class="profile-stat-row-title" onclick="openAdPage(${ad.id})">${title}</span>
+                        <div class="profile-stat-metrics">
+                            ${st ? `
+                                <span>👁️ Усього: <strong>${Number(st.totalViews || 0).toLocaleString('uk-UA')}</strong></span>
+                                <span>Сьогодні: <strong>${Number(st.viewsToday || 0).toLocaleString('uk-UA')}</strong></span>
+                                <span>Тиждень: <strong>${Number(st.viewsWeek || 0).toLocaleString('uk-UA')}</strong></span>
+                                <span>Середня в регіоні: <strong style="color:#3c9806;">${Number(st.averagePriceInRegionUsd || 0).toLocaleString('uk-UA')} $</strong></span>
+                            ` : '<span>Статистика тимчасово недоступна</span>'}
+                        </div>
+                    </div>
+                `).join('')}
+            </div>
+        `;
+    }
+}
+
+function renderMiniAdCard(a) {
+    const brand = typeof a.brand === 'object' ? a.brand?.name : (a.brandName || a.brand || '');
+    const model = typeof a.model === 'object' ? a.model?.name : (a.modelName || a.model || '');
+    const regionLabel = REGION_NAMES[a.region] || a.region || 'Україна';
+    const price = Number(a.priceUsd ?? a.price ?? 0).toLocaleString('uk-UA');
+
+    return `
+        <article class="ria-card" onclick="openAdPage(${a.id})" style="cursor:pointer;">
+            <div class="ria-photo-box">
+                ${isDisplayableImage(a.imageUrl)
+        ? `<img src="${a.imageUrl}" alt="${brand} ${model}">`
+        : `<div class="ria-no-photo">🚗 ${brand} ${model}<span>Фото не додано</span></div>`}
+            </div>
+            <div class="ria-content">
+                <h3 class="ria-title">${brand} ${model} ${a.year || ''}</h3>
+                <div class="ria-price-row">
+                    <span class="ria-price-usd">${price} $</span>
+                </div>
+                <div class="ria-specs">
+                    <div class="ria-spec-item">📍 ${regionLabel}</div>
+                    <div class="ria-spec-item">📅 ${a.year || ''} р.</div>
+                </div>
+            </div>
+        </article>
+    `;
 }
 
 async function buyPremium() {
@@ -216,14 +461,17 @@ async function confirmPremiumPurchase() {
         currentUser.accountType = 'PREMIUM';
         currentUser.premiumExpiresAt = d.premiumExpiresAt;
         localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(currentUser));
-        document.getElementById('userBadge').textContent =
-            `${currentUser.email || ''} (${currentUser.role}, PREMIUM)`;
+        const trigger = document.getElementById('profileMenuTrigger');
+        if (trigger) {
+            trigger.title = `${currentUser.email || ''} (${currentUser.role}, PREMIUM)`;
+        }
         const upgradeBtn = document.getElementById('upgradeBtn');
         if (upgradeBtn) upgradeBtn.style.display = 'none';
         closeModal('premiumModal');
         alert(d.message || 'Акаунт успішно оновлено до PREMIUM!');
         const stats = document.getElementById('adStats');
         if (stats && stats.dataset.adId) loadAdStats(stats.dataset.adId, true);
+        if (window.location.hash.startsWith('#/profile/')) handleRoute();
     } catch (e) {
         document.getElementById('premiumPaymentMessage').textContent = 'Помилка з’єднання з сервером';
     }
@@ -353,11 +601,31 @@ function applyFilters() {
     renderAds(list);
 }
 
-/* Відображення карток */
-function toggleFav(event, btn) {
+/* Відображення карток та збереження в Купую (Обране) */
+function toggleFav(event, btn, adId) {
     event.stopPropagation();
-    btn.classList.toggle('liked');
-    btn.textContent = btn.classList.contains('liked') ? '♥' : '♡';
+    if (!currentUser || !currentUser.email) {
+        openAuthModal('login');
+        document.getElementById('session').textContent = 'Увійдіть в акаунт, щоб зберігати авто у розділ «Купую».';
+        return;
+    }
+
+    const allFavs = JSON.parse(localStorage.getItem(FAVORITES_STORAGE_KEY) || '{}');
+    const userFavs = Array.isArray(allFavs[currentUser.email]) ? allFavs[currentUser.email] : [];
+    const idx = userFavs.indexOf(adId);
+
+    if (idx === -1) {
+        userFavs.push(adId);
+        btn.classList.add('liked');
+        btn.textContent = '♥';
+    } else {
+        userFavs.splice(idx, 1);
+        btn.classList.remove('liked');
+        btn.textContent = '♡';
+    }
+
+    allFavs[currentUser.email] = userFavs;
+    localStorage.setItem(FAVORITES_STORAGE_KEY, JSON.stringify(allFavs));
 }
 
 function formatRelativeDate(createdAt) {
@@ -380,6 +648,9 @@ async function loadAds() {
         const data = await r.json();
         allAdsCache = Array.isArray(data) ? data : (data.content || []);
         renderAds(allAdsCache);
+        if (window.location.hash.startsWith('#/profile/')) {
+            handleRoute();
+        }
     } catch (e) {
         console.error('Помилка завантаження оголошень:', e);
     }
@@ -387,11 +658,13 @@ async function loadAds() {
 
 function renderAds(ads) {
     const formatNum = n => n != null ? Number(n).toLocaleString('uk-UA') : '';
+    const favIds = getFavoriteIds();
 
     document.querySelector('#ads').innerHTML = ads.map(a => {
         const brand = typeof a.brand === 'object' ? a.brand?.name : (a.brandName || a.brand || '');
         const model = typeof a.model === 'object' ? a.model?.name : (a.modelName || a.model || '');
         const regionLabel = REGION_NAMES[a.region] || a.region || 'Україна';
+        const isLiked = favIds.includes(a.id);
 
         return `
             <article class="ria-card" onclick="openAdPage(${a.id})">
@@ -405,7 +678,7 @@ function renderAds(ads) {
                     </div>
 
                     <div class="ria-photo-bottom">
-                        <button type="button" class="ria-fav-btn" onclick="toggleFav(event, this)" title="В обране">♡</button>
+                        <button type="button" class="ria-fav-btn ${isLiked ? 'liked' : ''}" onclick="toggleFav(event, this, ${a.id})" title="В обране">${isLiked ? '♥' : '♡'}</button>
                     </div>
                 </div>
 
@@ -437,7 +710,7 @@ function renderAds(ads) {
 
 /* Повна сторінка автомобіля */
 async function openAdDetails(adId) {
-    document.getElementById('catalogPage').style.display = 'none';
+    hideAllPages();
     const detailPage = document.getElementById('adDetailPage');
     const container = document.getElementById('adDetailContainer');
     detailPage.style.display = 'block';
@@ -518,16 +791,18 @@ async function openAdDetails(adId) {
                         <div style="font-size: 13px; color: #475569; margin-top: 2px;">${sellerEmail}</div>
                     </div>
 
-                    ${isOwner ? '<button type="button" class="btn-edit-ad" onclick="openEditModal()">✎ Редагувати оголошення</button>' : ''}
-
-                    <form class="detail-contact-form" onsubmit="sendContactRequest(event, ${a.id})">
-                        <h3>Зв'язатися з продавцем</h3>
-                        <input type="text" id="contactName" placeholder="Ваше ім'я" required>
-                        <input type="tel" id="contactPhone" placeholder="Ваш телефон (+380...)" required>
-                        <textarea id="contactMsg" rows="3" placeholder="Хочу домовитись про огляд авто або тест-драйв..."></textarea>
-                        <button type="submit" class="btn-search-red" style="width:100%">Надіслати запит продавцю</button>
-                        <div id="contactFeedback"></div>
-                    </form>
+                    ${isOwner ? `
+                        <button type="button" class="btn-edit-ad" onclick="openEditModal()">✎ Редагувати оголошення</button>
+                    ` : `
+                        <form class="detail-contact-form" onsubmit="sendContactRequest(event, ${a.id})">
+                            <h3>Зв'язатися з продавцем</h3>
+                            <input type="text" id="contactName" placeholder="Ваше ім'я" required>
+                            <input type="tel" id="contactPhone" placeholder="Ваш телефон (+380...)" required>
+                            <textarea id="contactMsg" rows="3" placeholder="Хочу домовитись про огляд авто або тест-драйв..."></textarea>
+                            <button type="submit" class="btn-search-red" style="width:100%">Надіслати запит продавцю</button>
+                            <div id="contactFeedback"></div>
+                        </form>
+                    `}
                 </aside>
             </div>
             ${isOwner ? `

@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <link rel="icon" type="image/svg+xml" href="/favicon.svg">
     <title>AUTO.RIA Clone — продаж та купівля авто в Україні</title>
-    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="style.css?v=20261208-2">
 </head>
 <body>
 <!-- Верхня навігаційна панель -->
@@ -23,10 +23,36 @@
         </div>
 
         <div class="nav-right">
-            <span id="userBadge" class="user-badge" style="display:none"></span>
             <button id="upgradeBtn" class="btn-premium" onclick="buyPremium()" style="display:none">⭐ Купити PREMIUM</button>
             <button id="authOpenBtn" class="btn-outline" onclick="openAuthModal('login')">👤 Увійти</button>
-            <button id="logoutBtn" class="btn-outline" onclick="logout()" style="display:none">Вийти</button>
+
+            <!-- Випадаюче меню профілю -->
+            <div id="profileMenuWrap" class="profile-dropdown" style="display:none">
+                <button type="button" id="profileMenuTrigger" class="profile-trigger" onclick="toggleProfileMenu(event)" title="Особистий кабінет">
+                    <span class="profile-avatar">👤</span>
+                    <span class="profile-arrow">▾</span>
+                </button>
+
+                <div id="profileDropdownMenu" class="profile-menu-list">
+                    <button type="button" class="profile-menu-item" onclick="navigateToProfile('account')">
+                        👤 Інформація про аккаунт
+                    </button>
+                    <button type="button" class="profile-menu-item" onclick="navigateToProfile('selling')">
+                        🚗 Продаю
+                    </button>
+                    <button type="button" class="profile-menu-item" onclick="navigateToProfile('buying')">
+                        🛒 Купую
+                    </button>
+                    <button type="button" class="profile-menu-item" onclick="navigateToProfile('stats')">
+                        📊 Статистика
+                    </button>
+                    <div class="profile-menu-divider"></div>
+                    <button type="button" id="logoutBtn" class="profile-menu-item profile-logout" onclick="logout()">
+                        🚪 Вийти
+                    </button>
+                </div>
+            </div>
+
             <button class="btn-sell" onclick="handleSellClick()">+ Продати авто</button>
         </div>
     </div>
@@ -99,6 +125,22 @@
     <section id="adDetailPage" class="ria-container detail-section" style="display:none">
         <button type="button" class="btn-back-list" onclick="goHome()">← Назад до списку оголошень</button>
         <div id="adDetailContainer"></div>
+    </section>
+
+    <!-- Сторінка особистого кабінету -->
+    <section id="profilePage" class="ria-container detail-section" style="display:none">
+        <button type="button" class="btn-back-list" onclick="goHome()">← Назад до списку оголошень</button>
+
+        <div class="search-card" style="margin-top: 16px;">
+            <div class="condition-tabs" style="margin-bottom: 20px; flex-wrap: wrap;">
+                <button type="button" class="cond-tab" id="profileTab-account" onclick="navigateToProfile('account')">Інформація про аккаунт</button>
+                <button type="button" class="cond-tab" id="profileTab-selling" onclick="navigateToProfile('selling')">Продаю</button>
+                <button type="button" class="cond-tab" id="profileTab-buying" onclick="navigateToProfile('buying')">Купую</button>
+                <button type="button" class="cond-tab" id="profileTab-stats" onclick="navigateToProfile('stats')">Статистика</button>
+            </div>
+
+            <div id="profileSectionContent"></div>
+        </div>
     </section>
 </div>
 
@@ -239,6 +281,6 @@
     </div>
 </div>
 
-<script src="app.js?v=20261128"></script>
+<script src="app.js?v=20261208-2"></script>
 </body>
 </html>
