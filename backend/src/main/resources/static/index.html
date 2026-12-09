@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <link rel="icon" type="image/svg+xml" href="/favicon.svg">
     <title>AUTO.RIA Clone — продаж та купівля авто в Україні</title>
-    <link rel="stylesheet" href="style.css?v=20261208-2">
+    <link rel="stylesheet" href="style.css?v=20261209">
 </head>
 <body>
 <!-- Верхня навігаційна панель -->
@@ -81,9 +81,9 @@
                             <option value="">Модель (всі)</option>
                         </select>
 
-                        <input id="filterYearFrom" type="number" placeholder="Рік випуску від (напр. 2015)">
+                        <input id="filterYearFrom" type="number" min="1950" max="2026" step="1" placeholder="Рік випуску від (напр. 2015)">
 
-                        <input id="filterMaxPrice" type="number" placeholder="Вартість до ($)">
+                        <input id="filterMaxPrice" type="number" min="0" step="100" placeholder="Макс. ціна, $ (напр. 25000)">
 
                         <select id="filterRegion">
                             <option value="">Регіон (вся Україна)</option>
@@ -118,6 +118,7 @@
             </div>
 
             <div id="ads"></div>
+            <div id="paginationContainer" class="pagination-wrap"></div>
         </main>
     </div>
 
@@ -257,10 +258,15 @@
         <h2>Додати оголошення про продаж</h2>
 
         <select id="brandId" onchange="updateModels()"></select>
+        <div style="text-align: right; margin: -4px 0 8px;">
+            <a href="#" onclick="openMissingBrandModal(); return false;" style="font-size: 13px; color: #2563eb; text-decoration: none;">
+                Немає потрібної марки? Повідомити адміністрацію
+            </a>
+        </div>
         <select id="modelId"></select>
-        <input id="year" type="number" value="2021" placeholder="Рік випуску">
+        <input id="year" type="number" min="1950" max="2026" step="1" value="2021" placeholder="Рік випуску">
         <div class="two-cols">
-            <input id="price" type="number" placeholder="Ціна">
+            <input id="price" type="number" min="1" step="1" placeholder="Ціна">
             <select id="currency">
                 <option value="USD">USD ($)</option>
                 <option value="EUR">EUR (€)</option>
@@ -281,6 +287,22 @@
     </div>
 </div>
 
-<script src="app.js?v=20261208-2"></script>
+<!-- Модальне вікно: Запит на додавання марки -->
+<div id="missingBrandModal" class="modal-backdrop" style="display:none" onclick="closeModalOnBackdrop(event, 'missingBrandModal')">
+    <div class="modal-box">
+        <button class="modal-close" onclick="closeModal('missingBrandModal')">✕</button>
+        <h2>Повідомити про відсутню марку</h2>
+        <p style="font-size: 14px; color: #64748b; margin-top: 0;">
+            Вкажіть марку та модель автомобіля — адміністратор додасть їх до каталогу.
+        </p>
+        <input id="missingBrandName" type="text" placeholder="Назва марки (напр. Mazda)" required>
+        <input id="missingModelName" type="text" placeholder="Модель (необов'язково, напр. CX-5)">
+        <textarea id="missingBrandComment" rows="3" placeholder="Додатковий коментар для адміністрації..."></textarea>
+        <button type="button" class="btn-search-red" onclick="submitMissingBrand()">Надіслати адміністрації</button>
+        <p id="missingBrandResult" class="form-msg"></p>
+    </div>
+</div>
+
+<script src="app.js?v=20261209"></script>
 </body>
 </html>
