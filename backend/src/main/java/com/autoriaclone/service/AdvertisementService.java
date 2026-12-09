@@ -57,9 +57,15 @@ public class AdvertisementService {
     @Transactional
     public Advertisement create(User seller, Long brandId, Long modelId, Integer year, Region region,
                                 BigDecimal price, Currency currency, String description, MultipartFile image) throws IOException {
+        if (seller.expirePremiumIfNeeded()) {
+            userRepository.save(seller);
+        }
+
         if (!seller.hasActivePremium()) {
             long existing = adRepository.countBySellerIdAndStatusIn(
-                    seller.getId(), List.of(AdStatus.ACTIVE, AdStatus.NEEDS_EDIT));
+                    seller.getId(),
+                    List.of(AdStatus.ACTIVE, AdStatus.NEEDS_EDIT, AdStatus.INACTIVE_REVIEW)
+            );
             if (existing >= 1) {
                 throw new ResponseStatusException(HttpStatus.FORBIDDEN,
                         "Акаунт BASIC дозволяє мати лише 1 оголошення. Оновіть підписку до PREMIUM.");
@@ -100,6 +106,9 @@ public class AdvertisementService {
         Advertisement ad = requireAd(adId);
         if (!ad.getSeller().getId().equals(seller.getId()) && seller.getRole().getName() != RoleName.ADMIN) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Ви можете редагувати лише власні оголошення");
+        }
+        if (seller.expirePremiumIfNeeded()) {
+            userRepository.save(seller);
         }
         if (!seller.hasActivePremium()) {
             int maxAttempts = features.getProfanityFilter().getMaxEditAttempts();
@@ -221,6 +230,7 @@ public class AdvertisementService {
         if (!canDeleteAny && !ad.getSeller().getId().equals(actor.getId())) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Немає прав на видалення цього оголошення");
         }
+        viewRepository.deleteByAdvertisementId(adId);
         adRepository.delete(ad);
     }
 

@@ -8,4 +8,5 @@ public interface AdvertisementViewRepository extends JpaRepository<Advertisement
     boolean existsByAdvertisementIdAndViewerKey(Long advertisementId, String viewerKey);
     long countByAdvertisementId(Long advertisementId);
     long countByAdvertisementIdAndViewedAtAfter(Long advertisementId, LocalDateTime after);
+    void deleteByAdvertisementId(Long advertisementId);
 }

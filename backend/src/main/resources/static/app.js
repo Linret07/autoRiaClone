@@ -7,6 +7,9 @@ let currentAdDetails = null;
 let editingAdId = null;
 let allAdsCache = [];
 let selectedCondition = 'ALL';
+let currentFilteredAds = [];
+let currentPage = 1;
+const ADS_PER_PAGE = 9;
 
 const REGION_NAMES = {
     KYIV: 'Київ',
@@ -15,6 +18,26 @@ const REGION_NAMES = {
     KHARKIV: 'Харків',
     DNIPRO: 'Дніпро'
 };
+
+/* Блокування мінуса та некоректних символів у числових полях */
+function preventNegativeInputs() {
+    ['filterYearFrom', 'filterMaxPrice', 'year', 'price', 'editPrice'].forEach(id => {
+        const input = document.getElementById(id);
+        if (!input) return;
+
+        input.addEventListener('keydown', (e) => {
+            if (e.key === '-' || e.key === 'e' || e.key === 'E') {
+                e.preventDefault();
+            }
+        });
+
+        input.addEventListener('input', () => {
+            if (Number(input.value) < 0) {
+                input.value = '';
+            }
+        });
+    });
+}
 
 /* Навігація між каталогом, сторінкою авто та кабінетом профілю */
 function hideAllPages() {
@@ -272,6 +295,10 @@ async function renderProfileSection(section) {
     const favIds = getFavoriteIds();
 
     if (section === 'account') {
+        const sellerFromAd = myAds[0]?.seller || {};
+        const displayName = currentUser.fullName || currentUser.username || sellerFromAd.fullName || 'Не вказано';
+        const displayPhone = currentUser.phone || sellerFromAd.phone || '';
+
         content.innerHTML = `
             <h2>Інформація про аккаунт</h2>
             <div class="profile-info-grid">
@@ -281,8 +308,14 @@ async function renderProfileSection(section) {
                 </div>
                 <div class="profile-info-item">
                     <span>Ім'я</span>
-                    <strong>${currentUser.fullName || currentUser.username || 'Не вказано'}</strong>
+                    <strong>${displayName}</strong>
                 </div>
+                ${displayPhone ? `
+                <div class="profile-info-item">
+                    <span>Телефон</span>
+                    <strong>${displayPhone}</strong>
+                </div>
+                ` : ''}
                 <div class="profile-info-item">
                     <span>Роль на платформі</span>
                     <strong>${currentUser.role || 'USER'}</strong>
@@ -656,11 +689,22 @@ async function loadAds() {
     }
 }
 
-function renderAds(ads) {
+function renderAds(ads, resetPage = true) {
+    currentFilteredAds = ads;
+    if (resetPage) currentPage = 1;
+
+    const totalItems = ads.length;
+    const totalPages = Math.max(1, Math.ceil(totalItems / ADS_PER_PAGE));
+    if (currentPage > totalPages) currentPage = totalPages;
+
+    const startIndex = (currentPage - 1) * ADS_PER_PAGE;
+    const endIndex = Math.min(startIndex + ADS_PER_PAGE, totalItems);
+    const pageItems = ads.slice(startIndex, endIndex);
+
     const formatNum = n => n != null ? Number(n).toLocaleString('uk-UA') : '';
     const favIds = getFavoriteIds();
 
-    document.querySelector('#ads').innerHTML = ads.map(a => {
+    document.querySelector('#ads').innerHTML = pageItems.map(a => {
         const brand = typeof a.brand === 'object' ? a.brand?.name : (a.brandName || a.brand || '');
         const model = typeof a.model === 'object' ? a.model?.name : (a.modelName || a.model || '');
         const regionLabel = REGION_NAMES[a.region] || a.region || 'Україна';
@@ -706,6 +750,43 @@ function renderAds(ads) {
             </article>
         `;
     }).join('') || '<p>За вибраними параметрами оголошень не знайдено.</p>';
+
+    renderPagination(totalItems, startIndex, endIndex, totalPages);
+}
+
+function renderPagination(totalItems, startIndex, endIndex, totalPages) {
+    const container = document.getElementById('paginationContainer');
+    if (!container) return;
+
+    if (totalItems === 0) {
+        container.innerHTML = '';
+        return;
+    }
+
+    let buttonsHtml = '';
+
+    if (currentPage > 1) {
+        buttonsHtml += `<button type="button" class="page-btn" onclick="goToPage(${currentPage - 1})">&lt; Назад</button>`;
+    }
+
+    for (let p = 1; p <= totalPages; p++) {
+        buttonsHtml += `<button type="button" class="page-btn ${p === currentPage ? 'active' : ''}" onclick="goToPage(${p})">${p}</button>`;
+    }
+
+    if (currentPage < totalPages) {
+        buttonsHtml += `<button type="button" class="page-btn" onclick="goToPage(${currentPage + 1})">Вперед &gt;</button>`;
+    }
+
+    container.innerHTML = `
+        <div class="pagination-info">Показано ${startIndex + 1} – ${endIndex} з ${totalItems} оголошень</div>
+        ${totalPages > 1 ? `<div class="pagination-buttons">${buttonsHtml}</div>` : ''}
+    `;
+}
+
+function goToPage(page) {
+    currentPage = page;
+    renderAds(currentFilteredAds, false);
+    document.getElementById('catalogPage')?.scrollIntoView({ behavior: 'smooth' });
 }
 
 /* Повна сторінка автомобіля */
@@ -921,6 +1002,53 @@ async function sendContactRequest(event, adId) {
     }
 }
 
+/* Запит на додавання відсутньої марки */
+function openMissingBrandModal() {
+    document.getElementById('missingBrandName').value = '';
+    document.getElementById('missingModelName').value = '';
+    document.getElementById('missingBrandComment').value = '';
+    document.getElementById('missingBrandResult').textContent = '';
+    document.getElementById('missingBrandModal').style.display = 'flex';
+}
+
+async function submitMissingBrand() {
+    const brandName = document.getElementById('missingBrandName').value.trim();
+    const modelName = document.getElementById('missingModelName').value.trim();
+    const comment = document.getElementById('missingBrandComment').value.trim();
+    const result = document.getElementById('missingBrandResult');
+
+    if (!brandName) {
+        result.style.color = '#dc2626';
+        result.textContent = 'Введіть назву марки автомобіля';
+        return;
+    }
+
+    try {
+        const r = await fetch(`${API}/brands/request`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                ...(token ? { Authorization: 'Bearer ' + token } : {})
+            },
+            body: JSON.stringify({ brandName, modelName, comment })
+        });
+        const d = await r.json().catch(() => ({}));
+
+        if (!r.ok) {
+            result.style.color = '#dc2626';
+            result.textContent = d.message || d.error || 'Не вдалося надіслати запит';
+            return;
+        }
+
+        result.style.color = '#16a34a';
+        result.textContent = d.message || 'Запит надіслано адміністрації! Ми додамо марку найближчим часом.';
+        setTimeout(() => closeModal('missingBrandModal'), 1500);
+    } catch (e) {
+        result.style.color = '#dc2626';
+        result.textContent = 'Сервер недоступний. Спробуйте пізніше.';
+    }
+}
+
 /* Створення оголошення */
 async function createAd() {
     const f = new FormData();
@@ -944,6 +1072,7 @@ async function createAd() {
     }
 }
 
+preventNegativeInputs();
 loadRates();
 loadBrands();
 if (!restoreSession()) loadAds();
