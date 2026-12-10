@@ -820,7 +820,9 @@ async function openAdDetails(adId) {
         const sellerName = a.seller?.fullName || a.seller?.email || 'Продавець';
         const sellerEmail = a.seller?.email || '';
         const accountType = a.seller?.accountType || 'BASIC';
+        const roleStr = String(currentUser?.role || '');
         const isOwner = Boolean(currentUser && currentUser.email && currentUser.email === sellerEmail);
+        const canDelete = Boolean(currentUser && (isOwner || roleStr.includes('MANAGER') || roleStr.includes('ADMIN')));
 
         container.innerHTML = `
             <div class="detail-grid">
@@ -882,7 +884,13 @@ async function openAdDetails(adId) {
 
                     ${isOwner ? `
                         <button type="button" class="btn-edit-ad" onclick="openEditModal()">✎ Редагувати оголошення</button>
-                    ` : `
+                    ` : ''}
+
+                    ${canDelete ? `
+                        <button type="button" class="btn-delete-ad" onclick="deleteAd(${a.id})" style="width:100%; margin-top:10px; padding:12px; background:#dc2626; color:#fff; border:none; border-radius:8px; font-weight:600; cursor:pointer;">🗑️ Видалити оголошення</button>
+                    ` : ''}
+
+                    ${!isOwner ? `
                         <form class="detail-contact-form" onsubmit="sendContactRequest(event, ${a.id})">
                             <h3>Зв'язатися з продавцем</h3>
                             <input type="text" id="contactName" placeholder="Ваше ім'я" required>
@@ -891,7 +899,7 @@ async function openAdDetails(adId) {
                             <button type="submit" class="btn-search-red" style="width:100%">Надіслати запит продавцю</button>
                             <div id="contactFeedback"></div>
                         </form>
-                    `}
+                    ` : ''}
                 </aside>
             </div>
             ${isOwner ? `
@@ -910,6 +918,30 @@ async function openAdDetails(adId) {
         if (isOwner) loadAdStats(a.id, accountType === 'PREMIUM');
     } catch (e) {
         container.innerHTML = `<p>${e.message}</p>`;
+    }
+}
+
+async function deleteAd(adId) {
+    if (!token) return;
+    if (!confirm('Ви дійсно хочете видалити це оголошення?')) return;
+
+    try {
+        const r = await fetch(`${API}/ads/${adId}`, {
+            method: 'DELETE',
+            headers: { Authorization: 'Bearer ' + token }
+        });
+
+        if (!r.ok) {
+            const d = await r.json().catch(() => ({}));
+            alert(d.error || d.message || `Помилка видалення (код ${r.status})`);
+            return;
+        }
+
+        alert('Оголошення успішно видалено');
+        goHome();
+        loadAds();
+    } catch (e) {
+        alert('Сервер недоступний. Спробуйте ще раз.');
     }
 }
 
