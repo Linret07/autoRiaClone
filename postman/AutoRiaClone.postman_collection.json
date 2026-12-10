@@ -1,10 +1,367 @@
 {
-  "info":{"name":"AutoRia Clone","schema":"https://schema.getpostman.com/json/collection/v2.1.0/collection.json"},
-  "variable":[{"key":"baseUrl","value":"http://localhost:8080"},{"key":"token","value":""}],
-  "item":[
-    {"name":"Login seller","request":{"method":"POST","header":[{"key":"Content-Type","value":"application/json"}],"body":{"mode":"raw","raw":"{\"username\":\"seller\",\"password\":\"seller\"}"},"url":"{{baseUrl}}/api/auth/login"}},
-    {"name":"Brands and models","request":{"method":"GET","url":"{{baseUrl}}/api/brands"}},
-    {"name":"Public ads","request":{"method":"GET","url":"{{baseUrl}}/api/ads"}},
-    {"name":"Create ad with image","request":{"method":"POST","header":[{"key":"Authorization","value":"Bearer {{token}}"}],"body":{"mode":"formdata","formdata":[{"key":"brand","value":"BMW","type":"text"},{"key":"model","value":"X5","type":"text"},{"key":"price","value":"25000","type":"text"},{"key":"currency","value":"USD","type":"text"},{"key":"region","value":"Київ","type":"text"},{"key":"description","value":"Авто в гарному стані","type":"text"},{"key":"image","type":"file","src":""}]},"url":"{{baseUrl}}/api/ads"}}
-  ]
+  "openapi": "3.0.0",
+  "info": {
+    "title": "AutoRia Clone",
+    "version": "1.0.0",
+    "description": ""
+  },
+  "servers": [
+    {
+      "url": "{{baseUrl}}"
+    },
+    {
+      "url": "http://localhost:8080"
+    }
+  ],
+  "paths": {
+    "/auth/login": {
+      "post": {
+        "summary": "Login — Premium Seller",
+        "responses": {},
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "email": {
+                    "type": "string",
+                    "format": "email"
+                  },
+                  "password": {
+                    "type": "string"
+                  }
+                }
+              },
+              "example": {
+                "email": "premium@autoria.ua",
+                "password": "premium123"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/register": {
+      "post": {
+        "summary": "Register — Seller",
+        "responses": {},
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "fullName": {
+                    "type": "string"
+                  },
+                  "email": {
+                    "type": "string",
+                    "format": "email"
+                  },
+                  "phone": {
+                    "type": "string",
+                    "format": "utc-millisec"
+                  },
+                  "password": {
+                    "type": "string"
+                  },
+                  "role": {
+                    "type": "string"
+                  }
+                }
+              },
+              "example": {
+                "fullName": "Тарас",
+                "email": "dad.seller@autoria.ua",
+                "phone": "+380671234567",
+                "password": "password123",
+                "role": "SELLER"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ads/1/stats": {
+      "get": {
+        "summary": "Ad Analytics",
+        "responses": {}
+      }
+    },
+    "/ads": {
+      "get": {
+        "summary": "Get All Ads",
+        "responses": {}
+      },
+      "post": {
+        "summary": "Create Ad",
+        "responses": {}
+      }
+    },
+    "/brands/1/models": {
+      "get": {
+        "summary": "ModelsId",
+        "responses": {}
+      }
+    },
+    "/brands/request": {
+      "post": {
+        "summary": "Request",
+        "responses": {},
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "brandName": {
+                    "type": "string"
+                  },
+                  "modelName": {
+                    "type": "string"
+                  }
+                }
+              },
+              "example": {
+                "brandName": "Audi",
+                "modelName": "Q7"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/rates": {
+      "get": {
+        "summary": "Rates",
+        "responses": {}
+      }
+    },
+    "/brands/add": {
+      "post": {
+        "summary": "BrandAdd",
+        "parameters": [
+          {
+            "name": "brandName",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "example": "Hyundai"
+          },
+          {
+            "name": "modelName",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "example": "Santa Fe"
+          }
+        ],
+        "responses": {}
+      }
+    },
+    "/brands": {
+      "get": {
+        "summary": "Brands",
+        "responses": {}
+      }
+    },
+    "/api/auth/upgrade-premium": {
+      "post": {
+        "summary": "Upgrade to Premium",
+        "responses": {},
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "cardNumber": {
+                    "type": "string",
+                    "format": "utc-millisec"
+                  },
+                  "expiry": {
+                    "type": "string"
+                  },
+                  "cvv": {
+                    "type": "string",
+                    "format": "color"
+                  }
+                }
+              },
+              "example": {
+                "cardNumber": "4441114411114444",
+                "expiry": "12/28",
+                "cvv": "123"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/ads/3": {
+      "put": {
+        "summary": "Update Ad",
+        "responses": {}
+      }
+    },
+    "/api/auth/register": {
+      "post": {
+        "summary": "Register — Buyer",
+        "parameters": [
+          {
+            "name": "roleName",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "example": "BUYER"
+          }
+        ],
+        "responses": {},
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "fullName": {
+                    "type": "string"
+                  },
+                  "email": {
+                    "type": "string",
+                    "format": "email"
+                  },
+                  "phone": {
+                    "type": "string",
+                    "format": "utc-millisec"
+                  },
+                  "password": {
+                    "type": "string"
+                  }
+                }
+              },
+              "example": {
+                "fullName": "Олена Коваль",
+                "email": "luser@autoria.ua",
+                "phone": "+380671112233",
+                "password": "Password123!"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/": {
+      "get": {
+        "summary": "Get Ad By ID",
+        "responses": {}
+      }
+    },
+    "/api/ads/1/contact": {
+      "post": {
+        "summary": "Contact Seller",
+        "responses": {},
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "phone": {
+                    "type": "string",
+                    "format": "utc-millisec"
+                  },
+                  "message": {
+                    "type": "string"
+                  }
+                }
+              },
+              "example": {
+                "name": "Іван",
+                "phone": "+380991234567",
+                "message": "Добрий день! Коли можна оглянути авто?"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ads/2": {
+      "delete": {
+        "summary": "Delete Ad",
+        "responses": {}
+      }
+    },
+    "/admin/moderation/pending": {
+      "get": {
+        "summary": "Get Pending Ads",
+        "responses": {}
+      }
+    },
+    "/admin/moderation/4/approve": {
+      "post": {
+        "summary": "Approve Ad",
+        "responses": {}
+      }
+    },
+    "/admin/managers": {
+      "post": {
+        "summary": "MANAGER_CREATE",
+        "responses": {},
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "fullName": {
+                    "type": "string"
+                  },
+                  "email": {
+                    "type": "string",
+                    "format": "email"
+                  },
+                  "phone": {
+                    "type": "string",
+                    "format": "utc-millisec"
+                  },
+                  "password": {
+                    "type": "string"
+                  }
+                }
+              },
+              "example": {
+                "fullName": "Марія Модератор",
+                "email": "manager2@autoria.ua",
+                "phone": "+380679998877",
+                "password": "Password123!"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/users/2/ban": {
+      "post": {
+        "summary": "USER_BAN",
+        "parameters": [
+          {
+            "name": "banned",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            },
+            "example": false
+          }
+        ],
+        "responses": {}
+      }
+    }
+  }
 }

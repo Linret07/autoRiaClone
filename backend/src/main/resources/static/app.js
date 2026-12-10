@@ -407,10 +407,18 @@ async function renderProfileSection(section) {
                 const r = await fetch(`${API}/ads/${ad.id}/stats`, {
                     headers: { Authorization: 'Bearer ' + token }
                 });
-                const st = r.ok ? await r.json() : null;
-                return { ad, title: `${brand} ${model} ${ad.year || ''}`, st };
+                if (r.ok) {
+                    return { ad, title: `${brand} ${model} ${ad.year || ''}`, st: await r.json(), err: null };
+                }
+                const errData = await r.json().catch(() => ({}));
+                return {
+                    ad,
+                    title: `${brand} ${model} ${ad.year || ''}`,
+                    st: null,
+                    err: errData.message || (r.status === 403 ? 'Немає доступу (перезайдіть у PREMIUM-акаунт)' : 'Статистика тимчасово недоступна')
+                };
             } catch (e) {
-                return { ad, title: `${brand} ${model} ${ad.year || ''}`, st: null };
+                return { ad, title: `${brand} ${model} ${ad.year || ''}`, st: null, err: 'Помилка з’єднання' };
             }
         }));
 
@@ -418,7 +426,7 @@ async function renderProfileSection(section) {
         detailedContainer.innerHTML = `
             <h3 style="margin: 0 0 12px; font-size: 17px;">Перегляди по оголошеннях (усього: ${totalViewsAll.toLocaleString('uk-UA')})</h3>
             <div class="profile-stats-list">
-                ${statsRows.map(({ ad, title, st }) => `
+                ${statsRows.map(({ ad, title, st, err }) => `
                     <div class="profile-stat-row">
                         <span class="profile-stat-row-title" onclick="openAdPage(${ad.id})">${title}</span>
                         <div class="profile-stat-metrics">
@@ -427,7 +435,7 @@ async function renderProfileSection(section) {
                                 <span>Сьогодні: <strong>${Number(st.viewsToday || 0).toLocaleString('uk-UA')}</strong></span>
                                 <span>Тиждень: <strong>${Number(st.viewsWeek || 0).toLocaleString('uk-UA')}</strong></span>
                                 <span>Середня в регіоні: <strong style="color:#3c9806;">${Number(st.averagePriceInRegionUsd || 0).toLocaleString('uk-UA')} $</strong></span>
-                            ` : '<span>Статистика тимчасово недоступна</span>'}
+                            ` : `<span>${err}</span>`}
                         </div>
                     </div>
                 `).join('')}
@@ -964,7 +972,9 @@ async function loadAdStats(adId, isPremium = false) {
             headers: { Authorization: 'Bearer ' + token }
         });
         const d = await r.json().catch(() => ({}));
-        if (!r.ok) throw new Error(d.message || 'Не вдалося завантажити статистику');
+        if (!r.ok) {
+            throw new Error(d.message || (r.status === 403 ? 'Немає доступу (перезайдіть у PREMIUM-акаунт)' : 'Не вдалося завантажити статистику'));
+        }
         const formatStat = n => Number(n || 0).toLocaleString('uk-UA');
         statsContent.innerHTML = `
             <div class="stats-grid">
