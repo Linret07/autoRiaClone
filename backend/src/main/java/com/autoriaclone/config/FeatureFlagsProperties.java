@@ -39,6 +39,8 @@ public class FeatureFlagsProperties {
         private String provider = "s3";
         private String s3Bucket = "autoria-clone-media-prod";
         private String awsRegion = "eu-central-1";
+        private String accessKey;
+        private String secretKey;
     }
 
     @Data

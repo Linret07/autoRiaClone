@@ -7,6 +7,9 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
+import software.amazon.awssdk.auth.credentials.AwsBasicCredentials;
+import software.amazon.awssdk.auth.credentials.DefaultCredentialsProvider;
+import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
 import software.amazon.awssdk.core.sync.RequestBody;
 import software.amazon.awssdk.regions.Region;
 import software.amazon.awssdk.services.s3.S3Client;
@@ -26,9 +29,25 @@ public class S3FileStorageService implements FileStorageService {
 
     @PostConstruct
     void initializeClient() {
-        s3Client = S3Client.builder()
-                .region(Region.of(features.getStorage().getAwsRegion()))
-                .build();
+        var builder = S3Client.builder()
+                .region(Region.of(features.getStorage().getAwsRegion()));
+
+        String accessKey = features.getStorage().getAccessKey();
+        String secretKey = features.getStorage().getSecretKey();
+
+        if (accessKey != null && !accessKey.isBlank() && secretKey != null && !secretKey.isBlank()) {
+            builder.credentialsProvider(
+                    StaticCredentialsProvider.create(AwsBasicCredentials.create(accessKey.trim(), secretKey.trim()))
+            );
+            log.info("[AWS S3] Initialized S3Client with explicit credentials for region '{}'",
+                    features.getStorage().getAwsRegion());
+        } else {
+            builder.credentialsProvider(DefaultCredentialsProvider.create());
+            log.info("[AWS S3] Initialized S3Client with DefaultCredentialsProvider for region '{}'",
+                    features.getStorage().getAwsRegion());
+        }
+
+        s3Client = builder.build();
     }
 
     @Override
